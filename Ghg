@@ -1,0 +1,142 @@
+@using eTickets.Data.ViewModels;
+@model ShoppingCartVM
+
+@{
+    ViewData["Title"] = "Shopping cart summary";
+}
+
+<div class="row">
+    <div class="col-md-8 offset-2">
+        <div class="text-center">
+            <h2>Your Shopping Cart Summary</h2>
+        </div>
+
+        <table class="table">
+            <thead>
+                <tr>
+                    <th>Selected amount</th>
+                    <th>Movie</th>
+                    <th>Price</th>
+                    <th>Subtotal</th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in Model.ShoppingCart.ShoppingCartItems)
+                {
+                    <tr>
+                        <td class="align-middle">@item.Amount</td>
+                        <td class="align-middle">@item.Movie.Name</td>
+                        <td class="align-middle">@item.Movie.Price.ToString("c")</td>
+                        <td class="align-middle">@((item.Amount * item.Movie.Price).ToString("c"))</td>
+                        <td class="align-middle">
+                            <a class="text-danger" asp-controller="Orders" asp-action="RemoveItemFromShoppingCart" asp-route-id="@item.Movie.Id">
+                                <i class="bi bi-cart-dash"></i>
+                            </a>
+                            |
+                            <a class="text-success" asp-controller="Orders" asp-action="AddItemToShoppingCart" asp-route-id="@item.Movie.Id">
+                                <i class="bi bi-cart-plus"></i>
+                            </a>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr>
+                    <td colspan="2"></td>
+                    <td><b>Total:</b></td>
+                    <td>@Model.ShoppingCartTotal.ToString("c")</td>
+                    <td></td>
+                </tr>
+            </tfoot>
+        </table>
+
+        <div class="text-right">
+            <div class="btn-group">
+                <a class="btn btn-outline-success" asp-controller="Movies" asp-action="Index">
+                    Add more items
+                </a>
+            </div>
+        </div>
+
+        <hr />
+
+        <!-- ✅ Payment Method Section -->
+        <div class="mt-4">
+            <h5>Choose Payment Method:</h5>
+            <select id="paymentMethod" class="form-select w-50 mb-3">
+                <option value="paypal">PayPal (Sandbox)</option>
+                <option value="cod">Cash on Delivery</option>
+            </select>
+
+            <!-- ✅ PayPal Payment -->
+            <div id="paypalSection">
+                <div id="paypal-btn"></div>
+            </div>
+
+            <!-- ✅ Cash on Delivery -->
+            <div id="codSection" style="display:none;">
+                <form asp-controller="Orders" asp-action="CompleteOrder" method="post">
+                    <button type="submit" class="btn btn-primary mt-2">Confirm Order (Cash on Delivery)</button>
+                </form>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://www.paypalobjects.com/api/checkout.js"></script>
+
+    <script>
+        let _total = @Html.Raw(Model.ShoppingCartTotal);
+
+        paypal.Button.render({
+            env: 'sandbox',
+            client: {
+                sandbox: 'AcKRtgL4i68EZ2ZYuYUx3ilihAg2YhL5dtF_m19A8MjBWVOn6ewNS4M_uV8gA3xi98zTcUq38gUHbVFx'
+            },
+            locale: 'en_US',
+            style: {
+                size: 'small',
+                color: 'gold',
+                shape: 'pill'
+            },
+            commit: true,
+
+            payment: function (data, actions) {
+                return actions.payment.create({
+                    transactions: [{
+                        amount: {
+                            total: _total,
+                            currency: 'USD'
+                        }
+                    }]
+                });
+            },
+
+            onAuthorize: function (data, actions) {
+                return actions.payment.execute().then(function () {
+                    var url = '@Url.Action("CompleteOrder", "Orders", new { })';
+                    window.location.href = url;
+                });
+            }
+
+        }, '#paypal-btn');
+
+        // ✅ Toggle between PayPal and COD
+        const paymentDropdown = document.getElementById("paymentMethod");
+        const paypalSection = document.getElementById("paypalSection");
+        const codSection = document.getElementById("codSection");
+
+        paymentDropdown.addEventListener("change", function () {
+            if (this.value === "paypal") {
+                paypalSection.style.display = "block";
+                codSection.style.display = "none";
+            } else {
+                paypalSection.style.display = "none";
+                codSection.style.display = "block";
+            }
+        });
+    </script>
+}
